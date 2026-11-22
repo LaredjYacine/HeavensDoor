@@ -151,6 +151,8 @@
 
             <label for="location">Location</label>
             <input type="text" id="location" required placeholder="e.g. Algiers, DZ">
+            <label for="contact">Location</label>
+            <input type="text" id="contact" required placeholder="e.g linked-in Github">
 
             <label for="work_type">Work Type</label>
             <select id="work_type">
@@ -230,6 +232,7 @@
                         prefered_job_role: document.getElementById('prefered_job_role').value,
                         languages: document.getElementById('languages').value,
                         location: document.getElementById('location').value,
+                         contact: document.getElementById('contact').value,
                         is_remote_eligible: isRemote,
                         Name: document.getElementById('job_position_name').value,
                     }),

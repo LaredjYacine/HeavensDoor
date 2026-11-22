@@ -92,6 +92,7 @@ def apply_candidate(candidate_info: CandidateSchema, currentuser: currentUser):
             raise HTTPException(status_code=400, detail="User data must not be empty ")
         embeded_fields = [
             str(user_data.get("skills")),
+            str(user_data.get("contact")),
             str(user_data.get("education_institutions")),
             str(user_data.get("professional_comapany_names")),
             str(user_data.get("prefered_job_role")),

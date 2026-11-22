@@ -215,7 +215,7 @@ async function* getResultStream(Id) {
             const result = await response.json();
 
             if (result.status === 'PENDING' || result.status === 'STARTED') {
-                await new Promise(resolve => setTimeout(resolve, 1000));
+                await new Promise(resolve => setTimeout(resolve, 3000));
                 continue;
             }
             if (result.status === '202 Accepted' && result.result) {

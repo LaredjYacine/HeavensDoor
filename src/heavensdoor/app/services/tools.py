@@ -57,6 +57,7 @@ def matches(row, filters: dict):
 @tool
 def HybridRag(
     query: str,
+    name_of_search: str,
     work_type: str | None = None,
     company: str | None = None,
     role: str | None = None,
@@ -66,6 +67,7 @@ def HybridRag(
 
     Args:
         query: A description of duties, skills, or vague requirements.
+        name_of_search: a string that depends  if a user is looking for candidates use 'match_candidates' and if its looking for a job use 'cosine_similarity'
         work_type: is wether its Contractor , Full Time , Intern, Volunteer..etc
         company: is the name of the company .
         role : consists of the role of the job such as : Mid senior , Associate, Senior , ManagerSenior , Entery-level, Manager,Executive..etc
@@ -79,7 +81,7 @@ def HybridRag(
             "location": location,
         }
         accepted_jobs = []
-        rows = hybridSearch(query)
+        rows = hybridSearch(name_of_search, query)
         if not rows:
             return "Job not found "
 
