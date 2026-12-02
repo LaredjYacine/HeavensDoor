@@ -4,7 +4,7 @@ from pathlib import Path
 # main.py
 import dotenv
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -23,42 +23,34 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # ty
 app.include_router(route)
 app.include_router(stream_router)
 app.include_router(auth)
-app.mount("/static", StaticFiles(directory="src/heavensdoor/app/static"), name="static")
 
 STATIC_DIR = Path("src/heavensdoor/app/static")
+# Output of the React build (`npm run build` in /frontend).
+DIST_DIR = STATIC_DIR / "dist"
+# The mount target must exist even before the frontend is built.
+DIST_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
-@app.get("/auth/login", response_class=HTMLResponse)
-def login_page():
-    return FileResponse(STATIC_DIR / "login.html")
+def _spa_response() -> HTMLResponse:
+    """Serve the built React app, injecting the backend URL."""
+    index = DIST_DIR / "index.html"
+    if not index.is_file():
+        return HTMLResponse(
+            "Frontend not built. Run `npm ci && npm run build` in /frontend.",
+            status_code=503,
+        )
+    html = index.read_text(encoding="utf-8")
+    backend_url = os.getenv("backendurl") or ""
+    return HTMLResponse(html.replace("__BACKEND_URL__", backend_url))
 
 
-@app.get("/auth/signup", response_class=HTMLResponse)
-def signup_page():
-    return FileResponse(STATIC_DIR / "signup.html")
-
-
-@app.get("/auth/confirm", response_class=HTMLResponse)
-def confirm_page():
-    return FileResponse(STATIC_DIR / "confirm.html")
-
-
-@app.get("/apply-candidate", response_class=HTMLResponse)
-def apply_candidate_page():
-    return FileResponse(STATIC_DIR / "apply-candidate.html")
-
-
+# Client-side routes handled by React Router in the SPA.
 @app.get("/", response_class=HTMLResponse)
-def index():
-    with open("src/heavensdoor/app/static/Front.html", "r") as f:
-        html = f.read()
-
-    backend_url = os.getenv("backendurl")
-
-    return html.replace("__BACKEND_URL__", backend_url)
-
-
 @app.get("/about", response_class=HTMLResponse)
-def about():
-    with open("src/heavensdoor/app/static/About.html", "r") as f:
-        return f.read()
+@app.get("/auth/login", response_class=HTMLResponse)
+@app.get("/auth/signup", response_class=HTMLResponse)
+@app.get("/auth/confirm", response_class=HTMLResponse)
+@app.get("/apply-candidate", response_class=HTMLResponse)
+def spa_page():
+    return _spa_response()

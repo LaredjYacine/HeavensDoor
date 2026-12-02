@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 import uuid
@@ -12,6 +13,12 @@ from ..services.limiter import limiter
 
 redis = Redis.from_env()
 stream_router = APIRouter(prefix="/v2")
+
+# /v2/result holds the request open while the job is pending, so the client
+# makes one call instead of polling. If nothing shows up within this window
+# it answers PENDING and the client simply asks again.
+RESULT_WAIT_SECONDS = 25.0
+RESULT_CHECK_INTERVAL = 1.0
 
 
 def stream_result(job_id):
@@ -88,26 +95,37 @@ async def agent(request: Request, body: AgentRequest):
         return {"Status": "Error", "message": str(e)}
 
 
+def _check_job(job_id):
+    """One look at the job: ("stream", None) | ("done", result) | ("pending", None)."""
+    if redis.xrange(job_id, "-", "+"):
+        return "stream", None
+    celery_result = celery_app.AsyncResult(job_id)
+    if celery_result.ready():
+        return "done", celery_result.get()
+    return "pending", None
+
+
 @stream_router.get("/result")
 @limiter.limit("50/minute")
 async def result(request: Request, job_id: str):
     try:
-        entries = redis.xrange(job_id, "-", "+")
-        if entries:
-            return StreamingResponse(
-                stream_result(job_id), media_type="text/event-stream"
-            )
-
-        celery_result = celery_app.AsyncResult(job_id)
-        if celery_result.ready():
-            result = celery_result.get()
-            return {"status": "202 Accepted", "job_id": job_id, "result": result}
-        else:
-            return {
-                "status": "PENDING",
-                "job_id": job_id,
-                "message": "Task is still in progress.",
-            }
+        deadline = time.monotonic() + RESULT_WAIT_SECONDS
+        while True:
+            state, value = await asyncio.to_thread(_check_job, job_id)
+            if state == "stream":
+                return StreamingResponse(
+                    stream_result(job_id), media_type="text/event-stream"
+                )
+            if state == "done":
+                return {"status": "202 Accepted", "job_id": job_id, "result": value}
+            if time.monotonic() >= deadline:
+                return {
+                    "status": "PENDING",
+                    "job_id": job_id,
+                    "message": "Task is still in progress.",
+                }
+            # Pending: hold the request instead of answering PENDING.
+            await asyncio.sleep(RESULT_CHECK_INTERVAL)
 
     except Exception as e:  # noqa: BLE001
         return {"status": "Error", "message": str(e)}

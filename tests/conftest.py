@@ -146,6 +146,25 @@ def _swap_supabase_client(new_client: Any) -> list[Any]:
     return swapped
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _frontend_dist():
+    """Ensure a built SPA exists; use a tiny stub when `npm run build` was not run."""
+    dist = REPO_ROOT / "src" / "heavensdoor" / "app" / "static" / "dist"
+    index = dist / "index.html"
+    created = not index.exists()
+    if created:
+        dist.mkdir(parents=True, exist_ok=True)
+        index.write_text(
+            "<!DOCTYPE html><html><head><title>Heaven's Door</title>"
+            '<script>window.BACKEND_URL = "__BACKEND_URL__";</script></head>'
+            '<body><div id="root"></div></body></html>',
+            encoding="utf-8",
+        )
+    yield
+    if created:
+        index.unlink(missing_ok=True)
+
+
 @pytest.fixture(autouse=True)
 def _supabase_client_for_scope(request):
     """Give live tests a real Supabase client; leave the endpoint suite offline.

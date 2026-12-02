@@ -13,7 +13,7 @@ def rrf(lists, k=10):
     return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
 
-def rag_function(query_vector: str) -> list[Any]:
+def rag_function(search_name: str, query_vector: str) -> list[Any]:
     embedding_model = get_embedding_model()
 
     embedded_query = next(iter(embedding_model.embed([query_vector])))
@@ -21,7 +21,7 @@ def rag_function(query_vector: str) -> list[Any]:
     vector_threshold = 0.50
     match_count = 10
     dataset = supabase_client.rpc(
-        "cosine_similarity",
+        search_name,
         {
             "query_vector": embedded_query.tolist(),
             "vector_threshold": vector_threshold,
@@ -44,11 +44,11 @@ def bm25_function(query_vector: str) -> list[Any]:
     return data.data
 
 
-def hybridSearch(query: str) -> list[Any] | None:
+def hybridSearch(search_name: str, query: str) -> list[Any] | None:
     # comment :   A main problem in this hybrid search is  the lack of a ranker So
     # i will only fetch little information for now But when ranker is avaialble
     # fetch only the top 5
-    rag_results: list = rag_function(query)
+    rag_results: list = rag_function(search_name, query)
     bm25_results: list = bm25_function(query)
     rag_sorted = sorted(rag_results, key=lambda r: r["similarity"], reverse=True)
     bm25_sorted = sorted(bm25_results, key=lambda r: r["score"], reverse=True)
