@@ -221,3 +221,6 @@ __marimo__/
 # tests/eval_baseline.json IS committed on purpose: it is the reference the
 # >5% regression gate compares against. Only the per-run report is ignored.
 tests/eval_results.json
+
+# Frontend
+node_modules/

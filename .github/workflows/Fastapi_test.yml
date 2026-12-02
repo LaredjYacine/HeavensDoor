@@ -23,5 +23,19 @@ jobs:
                 CFLAGS: "-std=gnu99 -Wno-error=incompatible-pointer-types"
         run: uv sync --group dev
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build and test frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+
       - name: Run endpoint tests
         run: uv run pytest -v

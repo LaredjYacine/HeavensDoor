@@ -220,6 +220,15 @@ uv sync --group dev
 
 ## ▶️ Running the Project
 
+
+**0. Build the frontend (React + TypeScript)**
+
+The UI lives in `frontend/` (Vite). FastAPI serves the build from `src/heavensdoor/app/static/dist`.
+```bash
+cd frontend && npm ci && npm run build
+```
+For live reload during development run `npm run dev` (proxies API calls to `localhost:8000`).
+On Render, add the same step to the Build Command, e.g. `cd frontend && npm ci && npm run build && cd .. && pip install -r requirements.txt`.
 You'll need three processes running: the API server, the Celery worker, and Redis.
 
 **1. Start the FastAPI server**

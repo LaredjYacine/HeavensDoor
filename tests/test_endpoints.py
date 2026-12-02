@@ -5,39 +5,71 @@ mocked so no external service is required.
 """
 
 import json
+import os
 
 # ---------------------------------------------------------------------------
 # Pages & static assets
 # ---------------------------------------------------------------------------
 
 
-def test_home_page_served(client):
-    response = client.get("/")
-    assert response.status_code == 200
-    assert "Heaven's Door" in response.text
+SPA_ROUTES = [
+    "/",
+    "/about",
+    "/auth/login",
+    "/auth/signup",
+    "/auth/confirm",
+    "/apply-candidate",
+]
 
 
-def test_about_page_served(client):
-    response = client.get("/about")
-    assert response.status_code == 200
-    assert "About Heaven's Door" in response.text
-
-
-def test_frontend_assets_served(client):
-    for path, content_types in [
-        ("/static/Front.css", ("text/css",)),
-        ("/static/script.js", ("text/javascript", "application/javascript")),
-        ("/static/Front.html", ("text/html",)),
-    ]:
+def test_spa_pages_served(client):
+    for path in SPA_ROUTES:
         response = client.get(path)
         assert response.status_code == 200, path
-        assert response.headers["content-type"].split(";")[0] in content_types, path
+        assert "text/html" in response.headers["content-type"], path
+        assert "Heaven's Door" in response.text, path
+        assert 'id="root"' in response.text, path
 
 
-def test_icon_served(client):
-    response = client.get("/static/icon.png")
+def test_backend_url_injected(client):
+    response = client.get("/")
+    assert "__BACKEND_URL__" not in response.text
+    assert f'window.BACKEND_URL = "{os.environ["backendurl"]}"' in response.text
+
+
+def test_backend_url_missing_does_not_crash(client, monkeypatch):
+    monkeypatch.delenv("backendurl", raising=False)
+    response = client.get("/")
     assert response.status_code == 200
-    assert "image" in response.headers["content-type"]
+    assert 'window.BACKEND_URL = ""' in response.text
+
+
+def test_frontend_build_missing_returns_503(client, monkeypatch, tmp_path):
+    from heavensdoor.app import main
+
+    monkeypatch.setattr(main, "DIST_DIR", tmp_path)
+    response = client.get("/")
+    assert response.status_code == 503
+
+
+def test_dist_assets_served(client):
+    # The built bundle (or the test stub) lives under /static/dist.
+    response = client.get("/static/dist/index.html")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+
+
+def test_old_static_pages_removed(client):
+    for path in ["/static/Front.html", "/static/script.js", "/static/Streaming.js"]:
+        assert client.get(path).status_code == 404, path
+
+
+def test_auth_login_get_is_page_and_post_is_api(client):
+    assert client.get("/auth/login").status_code == 200
+    # POST still hits the API route (not the SPA page), so it is not a 405/HTML.
+    response = client.post("/auth/login", json={})
+    assert response.status_code != 405
+    assert "text/html" not in response.headers.get("content-type", "")
 
 
 # ---------------------------------------------------------------------------

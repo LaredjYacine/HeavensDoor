@@ -14,7 +14,7 @@ body {
     background-color: #1A1A1A;
     background-image:
         linear-gradient(90deg, rgba(26, 26, 26, 0) 0%, rgba(26, 26, 26, 0.42) 42%, rgba(26, 26, 26, 0.86) 78%, rgba(26, 26, 26, 0.95) 100%),
-        url('ChatGPT_Image_Sep_18__2026__06_42_06_PM-removebg-preview.png');
+        url('../assets/ChatGPT_Image_Sep_18__2026__06_42_06_PM-removebg-preview.png');
     background-repeat: no-repeat, no-repeat;
     background-position: left center, left center;
     background-size: contain;
