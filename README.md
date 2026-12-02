@@ -386,6 +386,11 @@ A static frontend is served from `src/heavensdoor/app/static/`:
 The backend URL is injected at render time by replacing the `__BACKEND_URL__` placeholder in `Front.html` with the value of the `backendurl` env var.
 
 Live demo: https://heavensdoor.onrender.com/
+ScreenShot : 
+<img width="1917" height="919" alt="image" src="https://github.com/user-attachments/assets/c46c29b1-e53b-4679-a7be-eddc8c42fe13" />
+<img width="1919" height="914" alt="image" src="https://github.com/user-attachments/assets/3338f276-6ba3-47f6-88c4-ab5cb32e772d" />
+<img width="1886" height="921" alt="image" src="https://github.com/user-attachments/assets/ebc44cba-8b2f-449c-b6f6-89313d9739ce" />
+
 
 ---
 
@@ -403,6 +408,7 @@ uv run ruff format --check .
 - `tests/conftest.py` keeps the suite hermetic: it sets dummy credentials and replaces Redis, Celery, and the Supabase client with in-memory fakes, so no external service is contacted in CI.
 - `tests/test_endpoints.py` covers the pages, static assets, and the `/agent` + `/result` endpoints.
 - `tests/_test_RagEval.py` runs a **DeepEval** evaluation (Faithfulness + Answer Relevancy, judged by a Groq model) against `tests/GoldenTestCase.json`. It requires network access and real credentials and enforces a regression gate (fails if the success rate drops below the baseline).
+- - It also requires a Paid Model The current one runs on a Free tier so the testing
 
 ---
 
