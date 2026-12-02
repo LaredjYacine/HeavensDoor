@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, date, datetime
 from typing import Annotated
 
@@ -11,6 +12,8 @@ from supabase_auth.types import User
 from ..services.credentials import supabase_client
 from ..services.embedmodel import get_embedding_model
 
+logger = logging.getLogger(__name__)
+
 auth = APIRouter(prefix="/auth")
 oauth2_schema = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -22,6 +25,7 @@ class CandidateSchema(BaseModel):
     professional_comapany_names: str | None
     certification_skills: str | None
     certification_providers: str
+    contact: str
     job_position_name: str
     prefered_job_role: str
     languages: str
@@ -36,7 +40,7 @@ class SignInSchema(BaseModel):
 
 
 def get_current_user(token: str = Depends(oauth2_schema)):
-    print(f"Token received: {token[:20]}..." if token else "No token")
+    logger.debug("Auth token received" if token else "No auth token")
 
     try:
         response = supabase_client.auth.get_user(token)
@@ -71,7 +75,7 @@ def apply_candidate(candidate_info: CandidateSchema, currentuser: currentUser):
             .execute()
         )
         exist = data.data
-        print(data)
+        logger.debug("UsersCooldown lookup: %s", exist)
         if exist and exist[0].get("Expired"):
             expired_str = str(exist[0].get("Expired"))
             expiration_date = date.fromisoformat(expired_str[:10])
@@ -110,7 +114,7 @@ def apply_candidate(candidate_info: CandidateSchema, currentuser: currentUser):
 
         response = supabase_client.table("Candidates").insert(payload).execute()
         response2 = supabase_client.table("UsersCooldown").insert({"id": id}).execute()
-        print(response2.data)
+        logger.info("Candidate stored, cooldown created: %s", response2.data)
         return {
             "message": "Application submitted successfully for 1 day ",
             "data": response.data,

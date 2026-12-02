@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 
 import groq
@@ -24,6 +25,8 @@ from ..services.logger import JsonLlmLogger
 from ..services.prompt_model import evaluate_response
 from ..services.ssl_fix import Finetuned
 
+logger = logging.getLogger(__name__)
+
 client = Redis.from_env()
 
 
@@ -36,7 +39,7 @@ def redisStreaming(job_id: str, token: str, done, stream_Name):
         approximate_trim=True,
     )
     client.expire(job_id, 3600)
-    print(f"Successfully stored token with ID: {message_id}")
+    logger.debug("Stored token with ID: %s", message_id)
 
 
 def streaming(messages, stream_name, job_id):
@@ -123,12 +126,9 @@ def stream(self, memory: str, query: str):
 
         result = str(evaluate_response(str(query)))
         if float(result) > 0.49:
-            print(result)
-            print(float(result))
+            logger.warning("Prompt rejected by guard (score=%s)", result)
             return ["i cannot help you with this task "]
-        print("testiojng")
-        print(float(result))
-        print(float(result) > 0.49)
+        logger.debug("Prompt guard score: %s", result)
         message = [HumanMessage(query)]
         try:
             run_agent_safely(
@@ -137,8 +137,8 @@ def stream(self, memory: str, query: str):
 
         except (groq.RateLimitError, groq.BadRequestError, groq.APIStatusError):
             try:
-                print(
-                    "\n *************** IN THE RATE LIMIT EXCEPT ERROR ************** \n"
+                logger.warning(
+                    "Primary model failed (rate limit or API error), using fallback model"
                 )
                 run_agent_safely(
                     message,
@@ -171,7 +171,7 @@ def stream(self, memory: str, query: str):
             ) as e:
                 return str(e)
 
-    except Exception as e:  # noqa: BLE001 - process boundary: convert any failure into a DLQ recor
+    except Exception as e:
         error = str(e).lower()
         if " temporarily at capacity" in error or "503" in error:
             try:
@@ -184,7 +184,7 @@ def stream(self, memory: str, query: str):
             "error": str(e),
         }
         client.rpush("dlq:stream", json.dumps(dlq))
-        print({"status": "failed", "moved_to_dlq": True, "error": str(e)})
+        logger.exception("Job failed and was moved to the DLQ")
         return [
             "couldnt fulfill your request at the current time, please try again later"
         ]

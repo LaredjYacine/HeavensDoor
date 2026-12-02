@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Any
 
@@ -5,6 +6,11 @@ import dotenv
 from supabase import create_client
 
 from heavensdoor.app.services.embedmodel import get_embedding_model
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 dotenv.load_dotenv()
 supabase_client = create_client(os.environ["supabase_url"], os.environ["supabase_Key"])
@@ -24,4 +30,4 @@ if dataset.data:
         supabase_client.table("Jobs").update({"embeddings": embedding.tolist()}).eq(
             "id", item["id"]
         ).execute()
-        print("updated with success")
+        logger.info("Updated embedding for job id %s", item["id"])

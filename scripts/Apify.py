@@ -1,3 +1,4 @@
+import logging
 import os
 
 import dotenv
@@ -6,6 +7,11 @@ from apify_client.errors import RateLimitError
 from supabase import create_client
 
 from heavensdoor.app.services.embedmodel import get_embedding_model
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 embedding_model = get_embedding_model()
 dotenv.load_dotenv()
@@ -59,7 +65,7 @@ try:
             .execute()
         )
         if len(exist.data) > 0:
-            print("already exist")
+            logger.info("Job already exists, skipping")
             continue
         embedding = next(iter(embedding_model.embed([job_description])))
 
@@ -77,8 +83,8 @@ try:
             "Expired_at": expiry_date,
         }
         supabase_client.table("Jobs").insert(payload).execute()
-        print(f"Inserted: {payload}")
+        logger.info("Inserted job: %s", job_name)
 except RateLimitError as e:
-    print(f"error occured : {e}")
+    logger.error("Apify rate limit error: %s", e)
 
 # Fetch and print Actor results from the run's dataset (if there are any)

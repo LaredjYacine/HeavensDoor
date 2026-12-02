@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import UTC, datetime
 
@@ -9,6 +10,11 @@ from postgrest.exceptions import APIError
 from supabase import create_client
 
 from heavensdoor.app.services.embedmodel import get_embedding_model
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 dotenv.load_dotenv()
 supabase_client = create_client(os.environ["supabase_url"], os.environ["supabase_Key"])
@@ -51,7 +57,7 @@ for (
 
     try:
         if len(exist.data) > 0:
-            print("already exist")
+            logger.info("Job already exists, skipping")
 
         else:
             job_name = job["title"]
@@ -79,9 +85,9 @@ for (
                 "Expired_at": expiry_date,  # Matches your Supabase timestamptz column
             }
             supabase_client.table("Jobs").insert(payload).execute()
-            print("Sucessfully Added Himalaya job to the database")
+            logger.info("Added Himalayas job to the database")
         if len(task_exist.data) > 0:
-            print("already exist")
+            logger.info("Job already exists, skipping")
         else:
             task_name = task["jobTitle"]
             task_role = task.get("jobLevel", "")
@@ -109,9 +115,9 @@ for (
                 # 1 month after pubDate
             }
             supabase_client.table("Jobs").insert(task_payload).execute()
-            print("Sucessfully Added Jobicy job to the database")
+            logger.info("Added Jobicy job to the database")
 
     except httpx.RequestError as e:
-        print("Network Error Occured ", e)
+        logger.error("Network error: %s", e)
     except APIError as e:
-        print("Api error ", e)
+        logger.error("API error: %s", e)
