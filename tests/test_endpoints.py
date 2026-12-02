@@ -7,6 +7,8 @@ mocked so no external service is required.
 import json
 import os
 
+from heavensdoor.app.routes import streaming_api
+
 # ---------------------------------------------------------------------------
 # Pages & static assets
 # ---------------------------------------------------------------------------
@@ -235,7 +237,9 @@ def test_v2_result_success(v2client, celery_fake):
     assert "Senior Frontend Engineer" in body["result"]
 
 
-def test_v2_result_pending(v2client, celery_fake):
+def test_v2_result_pending(v2client, celery_fake, monkeypatch):
+    # No wait: just check the timeout answer shape.
+    monkeypatch.setattr(streaming_api, "RESULT_WAIT_SECONDS", 0)
     celery_fake._state = "PENDING"
 
     body = v2client.get("/v2/result?job_id=test-job-id").json()
@@ -296,9 +300,62 @@ def test_v2_result_stream_skips_entries_without_token(v2client, redis_fake):
     assert [e["token"] for e in events] == ["ok"]
 
 
-def test_v2_result_does_not_stream_when_no_entries(v2client, celery_fake):
+def test_v2_result_does_not_stream_when_no_entries(v2client, celery_fake, monkeypatch):
+    monkeypatch.setattr(streaming_api, "RESULT_WAIT_SECONDS", 0)
     celery_fake._state = "PENDING"
 
     response = v2client.get("/v2/result?job_id=unknown")
 
     assert not response.headers["content-type"].startswith("text/event-stream")
+
+
+# ---------------- GET /v2/result (held while pending) ----------------
+
+
+def test_v2_result_holds_then_streams_when_tokens_appear(
+    v2client, celery_fake, redis_fake, monkeypatch
+):
+    monkeypatch.setattr(streaming_api, "RESULT_CHECK_INTERVAL", 0.01)
+    celery_fake._state = "PENDING"
+    checks = {"n": 0}
+    real_xrange = redis_fake.xrange
+
+    def xrange_then_tokens(key, start="-", end="+"):
+        checks["n"] += 1
+        if checks["n"] == 3:  # the job starts writing tokens on the 3rd look
+            redis_fake.xadd("slow-job", "1-0", {"token": "hi", "done": "true"})
+        return real_xrange(key, start, end)
+
+    monkeypatch.setattr(redis_fake, "xrange", xrange_then_tokens)
+
+    with v2client.stream("GET", "/v2/result?job_id=slow-job") as response:
+        # One request was enough: never answered PENDING in between.
+        assert response.headers["content-type"].startswith("text/event-stream")
+        events = _parse_sse("".join(response.iter_text()))
+
+    assert checks["n"] >= 3
+    assert events == [{"token": "hi", "done": True}]
+
+
+def test_v2_result_holds_then_returns_result_when_task_finishes(
+    v2client, celery_fake, monkeypatch
+):
+    monkeypatch.setattr(streaming_api, "RESULT_CHECK_INTERVAL", 0.01)
+    celery_fake._state = "PENDING"
+    celery_fake._result = ["done"]
+    calls = {"n": 0}
+    real = celery_fake.AsyncResult
+
+    def finishing(job_id, app=None):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            celery_fake._state = "SUCCESS"
+        return real(job_id, app)
+
+    monkeypatch.setattr(celery_fake, "AsyncResult", finishing)
+
+    body = v2client.get("/v2/result?job_id=test-job-id").json()
+
+    assert calls["n"] >= 3
+    assert body["status"] == "202 Accepted"
+    assert body["result"] == ["done"]
