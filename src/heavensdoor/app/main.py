@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -15,6 +16,10 @@ from .routes.streaming_api import stream_router
 from .services.limiter import limiter
 
 dotenv.load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
 
 app = FastAPI()
 

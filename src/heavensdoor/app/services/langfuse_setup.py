@@ -1,7 +1,10 @@
 import contextlib
+import logging
 import os
 
 import dotenv
+
+logger = logging.getLogger(__name__)
 
 dotenv.load_dotenv()
 
@@ -9,7 +12,7 @@ LANGFUSE_ENABLED = bool(
     os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")
 )
 if not LANGFUSE_ENABLED:
-    print("Langfuse is not configured.")
+    logger.warning("Langfuse is not configured.")
 
 
 @contextlib.contextmanager

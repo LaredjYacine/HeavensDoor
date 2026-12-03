@@ -1,5 +1,6 @@
 import html
 import json
+import logging
 import re
 from difflib import SequenceMatcher
 
@@ -8,6 +9,8 @@ from langchain.tools import tool
 from .credentials import supabase_client
 from .search_function import hybridSearch
 from .ssl_fix import Finetuned
+
+logger = logging.getLogger(__name__)
 
 
 def norm(s: str) -> str:
@@ -108,8 +111,8 @@ def HybridRag(
         return (
             "didnt find any matches for the requirements of the  job   you described "
         )
-    except Exception as e:  # noqa: BLE001
-        print("An Error occurred on Search tool:", str(e))
+    except Exception as e:
+        logger.exception("Error occurred on Search tool")
         return f"An Error occurred on HybridRag  tool:{e!s}"
 
 
@@ -130,8 +133,8 @@ def matching_candidates(query: str) -> str:
         if response.data:
             return str(response.data)
         return "No candidates found matching that role."
-    except Exception as e:  # noqa: BLE001
-        print("Error occurred on matching_candidates tool:", str(e))
+    except Exception as e:
+        logger.exception("Error occurred on matching_candidates tool")
         return f"Error: {e!s}"
 
 
@@ -146,8 +149,8 @@ def get_tables(query: str = "") -> str:
         result = supabase_client.rpc("get_tables").execute()
         # FIX: Return result.data as a string
         return str(result.data)
-    except Exception as e:  # noqa: BLE001
-        print("Error occurred on get_tables tool:", str(e))
+    except Exception as e:
+        logger.exception("Error occurred on get_tables tool")
         return f"Error: {e!s}"
 
 
@@ -164,8 +167,8 @@ def table_schema(table_name: str) -> str:
         ).execute()
         # FIX: Return result.data as a string
         return str(result.data)
-    except Exception as e:  # noqa: BLE001
-        print("Error occurred on table_schema tool:", str(e))
+    except Exception as e:
+        logger.exception("Error occurred on table_schema tool")
         return f"Error: {e!s}"
 
 

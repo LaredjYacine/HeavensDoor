@@ -1,2 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 def main() -> None:
-    print("Hello from heavensdoor!")
+    logger.info("Hello from heavensdoor!")

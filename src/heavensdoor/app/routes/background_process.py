@@ -1,4 +1,5 @@
 import json
+import logging
 import pprint
 import time
 
@@ -22,6 +23,8 @@ from ..services.celery import celery_app
 from ..services.langfuse_setup import start_agent_trace
 from ..services.logger import JsonLlmLogger
 from ..services.ssl_fix import Finetuned
+
+logger = logging.getLogger(__name__)
 
 client = Redis.from_env()
 
@@ -103,8 +106,8 @@ def agent(self, session_id: str, query: str):
             return output
         except (groq.RateLimitError, groq.BadRequestError, groq.APIStatusError):
             try:
-                print(
-                    "\n *************** IN THE RATE LIMIT EXCEPT ERROR ************** \n"
+                logger.warning(
+                    "Primary model failed (rate limit or API error), using fallback model"
                 )
                 result = run_agent_safely(
                     message,
@@ -141,7 +144,7 @@ def agent(self, session_id: str, query: str):
             ) as e:
                 return str(e)
 
-    except Exception as e:  # noqa: BLE001 - process boundary: convert any failure into a DLQ recor
+    except Exception as e:
         error = str(e).lower()
         if " temporarily at capacity" in error or "503" in error:
             try:
@@ -154,7 +157,7 @@ def agent(self, session_id: str, query: str):
             "error": str(e),
         }
         client.rpush("dlq:agent", json.dumps(dlq))
-        print({"status": "failed", "moved_to_dlq": True, "error": str(e)})
+        logger.exception("Job failed and was moved to the DLQ")
         return [
             "couldnt fulfill your request at the current time, please try again later"
         ]
